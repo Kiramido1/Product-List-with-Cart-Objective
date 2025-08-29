@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vue Product List with Cart</title>
+    <meta name="description" content="Vue 3 + Bootstrap 5 product list with cart, stock status, and discounts." />
+    <meta name="theme-color" content="#0d6efd" />
+    <meta property="og:title" content="Vue Product List with Cart" />
+    <meta property="og:description" content="Shop demo built with Vue 3 and Bootstrap 5." />
+    <meta property="og:type" content="website" />
+
+    <!-- Bootstrap 5 CSS -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+        crossorigin="anonymous"
+    />
+    <!-- Bootstrap Icons -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        rel="stylesheet"
+    />
+
+    <!-- App styles (minimal) -->
+    <style>
+        /* Ensure product images have a consistent size */
+        .product-img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body>
+<a class="visually-hidden-focusable position-absolute top-0 start-0 m-2" href="#main">Skip to content</a>
+<div id="app" class="d-flex flex-column min-vh-100">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top" aria-label="Main navigation">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center" href="#">
+                <i class="bi bi-bag-check-fill text-primary me-2" aria-hidden="true"></i>
+                <span class="fw-semibold">Vue Product List</span>
+            </a>
+
+            <button
+                class="navbar-toggler"
+                type="button"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#offcanvasNavbar"
+                aria-controls="offcanvasNavbar"
+                aria-label="Toggle navigation"
+            >
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasNavbar" aria-labelledby="offcanvasNavbarLabel">
+                <div class="offcanvas-header">
+                    <h5 class="offcanvas-title" id="offcanvasNavbarLabel">Menu</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                </div>
+                <div class="offcanvas-body">
+                    <ul class="navbar-nav justify-content-start flex-grow-1 pe-3">
+                        <li class="nav-item"><a class="nav-link active" aria-current="page" href="#">Home</a></li>
+                        <li class="nav-item"><a class="nav-link" href="#products">Products</a></li>
+                        <li class="nav-item"><a class="nav-link" href="#cart">Cart</a></li>
+                    </ul>
+
+                    <form class="d-flex me-lg-3 my-3 my-lg-0" role="search">
+                        <input class="form-control me-2" type="search" placeholder="Search" aria-label="Search" />
+                        <button class="btn btn-outline-primary" type="button">Search</button>
+                    </form>
+
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="form-check form-switch m-0">
+                            <input
+                                class="form-check-input"
+                                type="checkbox"
+                                role="switch"
+                                id="toggleProductsSwitch"
+                                v-model="showProducts"
+                                :aria-checked="showProducts.toString()"
+                            />
+                            <label class="form-check-label" for="toggleProductsSwitch">Show Products</label>
+                        </div>
+
+                        <button class="btn btn-outline-secondary position-relative" type="button" aria-label="Open cart">
+                            <i class="bi bi-cart3" aria-hidden="true"></i>
+                            <span
+                                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                                aria-live="polite" aria-atomic="true"
+                            >
+                                {{ cartCount }}
+                                <span class="visually-hidden">items in cart</span>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Discount message -->
+    <div class="container mt-3" aria-live="polite">
+        <div v-if="discount > 0" class="alert alert-info" role="status">
+            <strong>Discount: {{ discount }}%</strong>
+        </div>
+    </div>
+
+    <!-- Products section -->
+    <main id="main" class="container my-4 flex-grow-1" aria-label="Main content">
+        <h2 id="products" class="visually-hidden">Products</h2>
+        <!-- Empty state for no products -->
+        <div v-if="products.length === 0" class="text-center py-5">
+            <p class="lead mb-0">No products available</p>
+        </div>
+
+        <!-- Product grid (visibility controlled via v-show) -->
+        <div v-show="showProducts" class="row g-4">
+            <div
+                class="col-12 col-md-6 col-lg-4"
+                v-for="product in products"
+                :key="product.id"
+            >
+                <div class="card h-100 shadow-sm">
+                    <img
+                        :src="product.image"
+                        :alt="product.name"
+                        class="card-img-top product-img"
+                        loading="lazy"
+                    />
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title" :class="{ 'text-muted': !product.inStock }">
+                            {{ product.name }}
+                        </h5>
+                        <h6 class="card-subtitle mb-2 text-body-secondary">{{ formatCurrency(product.price) }}</h6>
+
+                        <!-- Stock status with v-if / v-else-if / v-else -->
+                        <p class="mb-2">
+                            <span v-if="product.inStock && product.price < 50" class="badge text-bg-warning">Limited Stock</span>
+                            <span v-else-if="product.inStock" class="badge text-bg-success">In Stock</span>
+                            <span v-else class="badge text-bg-danger">Out of Stock</span>
+                        </p>
+
+                        <p class="card-text">{{ product.description }}</p>
+                        <div class="mt-auto">
+                            <button
+                                class="btn btn-primary w-100"
+                                type="button"
+                                @click="addToCart(product)"
+                                :disabled="!product.inStock"
+                                :aria-disabled="(!product.inStock).toString()"
+                            >
+                                Add to Cart
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Simple Cart (Optional Challenge) -->
+    <section id="cart" class="bg-light py-4 border-top" aria-label="Cart">
+        <div class="container">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="mb-0">Cart ({{ cart.length }})</h5>
+                <div>
+                    <span class="me-2">Total:</span>
+                    <strong>{{ formatCurrency(totalPrice) }}</strong>
+                </div>
+            </div>
+
+            <div v-if="cart.length === 0" class="text-muted">Your cart is empty.</div>
+            <ul v-else class="list-group">
+                <li
+                    class="list-group-item d-flex justify-content-between align-items-center"
+                    v-for="(item, idx) in cart"
+                    :key="idx"
+                >
+                    <div>
+                        <span class="fw-semibold">{{ item.name }}</span>
+                        <span class="text-body-secondary ms-2">{{ formatCurrency(item.price) }}</span>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger" type="button" @click="removeFromCart(idx)">
+                        Remove
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Toasts -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080">
+        <div ref="toastEl" class="toast align-items-center text-bg-primary border-0" role="status" aria-live="polite" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body">
+                    {{ toastMessage }}
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-3 bg-dark text-white-50">
+        <div class="container small">Vue 3 + Bootstrap 5 mini lab</div>
+    </footer>
+</div>
+
+<!-- Vue 3 (Global build) -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<!-- Bootstrap 5 JS (for navbar toggler) -->
+<script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"
+></script>
+
+<!-- App Script -->
+<script>
+const { createApp, computed, onMounted } = Vue;
+
+createApp({
+    data() {
+        return {
+            // App state
+            products: [
+                {
+                    id: 1,
+                    name: 'Wireless Mouse',
+                    price: 29.99,
+                    inStock: true,
+                    description: 'Ergonomic wireless mouse with adjustable DPI.',
+                    image: 'https://picsum.photos/seed/mouse/600/400'
+                },
+                {
+                    id: 2,
+                    name: 'Mechanical Keyboard',
+                    price: 89.0,
+                    inStock: true,
+                    description: 'Compact mechanical keyboard with tactile switches.',
+                    image: 'https://picsum.photos/seed/keyboard/600/400'
+                },
+                {
+                    id: 3,
+                    name: 'USB-C Cable',
+                    price: 9.99,
+                    inStock: false,
+                    description: 'Durable braided USB-C to USB-A cable.',
+                    image: 'https://picsum.photos/seed/cable/600/400'
+                },
+                {
+                    id: 4,
+                    name: 'Bluetooth Speaker',
+                    price: 45.0,
+                    inStock: true,
+                    description: 'Portable speaker with rich bass and long battery life.',
+                    image: 'https://picsum.photos/seed/speaker/600/400'
+                },
+                {
+                    id: 5,
+                    name: 'Webcam HD',
+                    price: 54.5,
+                    inStock: true,
+                    description: '1080p webcam with noise-reducing microphone.',
+                    image: 'https://picsum.photos/seed/webcam/600/400'
+                },
+                {
+                    id: 6,
+                    name: 'Mouse Pad',
+                    price: 7.5,
+                    inStock: true,
+                    description: 'Smooth surface mouse pad with anti-slip base.',
+                    image: 'https://picsum.photos/seed/mousepad/600/400'
+                }
+            ],
+            cartCount: 0,
+            showProducts: true,
+            discount: 10,
+
+            // Optional: track cart items
+            cart: [],
+
+            // UI
+            toastMessage: ''
+        };
+    },
+    computed: {
+        totalPrice() {
+            const subtotal = this.cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+            // Apply discount if any (simple percentage off display)
+            const discountFraction = (this.discount && this.discount > 0) ? (this.discount / 100) : 0;
+            return subtotal * (1 - discountFraction);
+        }
+    },
+    methods: {
+        toggleProducts() {
+            this.showProducts = !this.showProducts;
+        },
+        addToCart(product) {
+            if (!product.inStock) return;
+            this.cartCount += 1;
+            this.cart.push(product); // optional cart contents
+            this.showToast(`Added to cart: ${product.name}`);
+        },
+        removeFromCart(index) {
+            if (index < 0 || index >= this.cart.length) return;
+            this.cart.splice(index, 1);
+            // Keep cartCount in sync with cart size
+            this.cartCount = this.cart.length;
+            this.showToast('Removed item from cart');
+        },
+        formatCurrency(value) {
+            const number = Number(value || 0);
+            return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(number);
+        },
+        showToast(message) {
+            this.toastMessage = message;
+            if (!this.$refs || !this.$refs.toastEl) return;
+            const toast = bootstrap.Toast.getOrCreateInstance(this.$refs.toastEl, { delay: 2000 });
+            toast.show();
+        }
+    }
+}).mount('#app');
+</script>
+</body>
+</html>
+
+
